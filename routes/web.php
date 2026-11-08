@@ -20,13 +20,14 @@ use App\Http\Controllers\SuccessStoryController;
 use App\Http\Controllers\landingController;
 use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\KnowledgeCenter;
+use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\LedgerController;
 
 if (!function_exists('syncErpSubscriptionToBackend')) {
     /**
      * Synchronize a subscriber package change or cancellation directly to the ERP Backend API.
      */
-    function syncErpSubscriptionToBackend(string $email, string $planName, string $status = 'active', ?string $expiresAt = null, string $action = 'update', string $billingCycle = 'monthly', ?string $passwordHash = null): bool {
+    function syncErpSubscriptionToBackend(string $email, string $planName, string $status = 'active', ?string $expiresAt = null, string $action = 'update', string $billingCycle = 'monthly', ?string $passwordHash = null, ?string $planCode = null): bool {
         $apiUrl = config('services.erp.api_url');
         $provisioningKey = config('services.erp.provisioning_key');
 
@@ -38,11 +39,30 @@ if (!function_exists('syncErpSubscriptionToBackend')) {
         $portalUser = \App\Models\User::where('email', $email)->first();
 
         try {
+            $package = null;
+            if ($planName !== '') {
+                $package = \App\Models\ErpPackage::where('name', $planName)
+                    ->orWhere('code', $planName)
+                    ->first();
+            }
+
+            if ($planCode === null) {
+                $planCode = $package?->code;
+            }
+
             $payload = [
                 'email'         => $email,
                 'name'          => $portalUser?->name,
                 'business_name' => $portalUser?->business_name,
                 'plan'          => $planName,
+                'plan_code'     => $planCode ? strtolower($planCode) : null,
+                'limits'        => $package ? [
+                    'max_branches'      => (int) $package->max_branches,
+                    'max_warehouses'    => (int) $package->max_warehouses,
+                    'max_users'         => (int) $package->max_users,
+                    'max_products'      => (int) $package->max_products,
+                    'max_monthly_bills' => (int) $package->max_monthly_bills,
+                ] : null,
                 'status'        => $status,
                 'billing_cycle' => $billingCycle,
                 'expires_at'    => $expiresAt,
@@ -87,6 +107,7 @@ Route::get('/success-stories', [SuccessStoryController::class, 'index'])->name('
 Route::get('/contact-consultation', fn() => Inertia::render('Users/ContactConsultation'))->name('contact.consultation');
 Route::get('/knowledge-center', [KnowledgeCenter::class, 'viewKnowledgeCenter'])->name('knowledge.public');
 Route::get('/knowledge-center/download/{id}', [KnowledgeCenter::class, 'download'])->name('knowledge.download');
+Route::post('/newsletter', [NewsletterController::class, 'store'])->middleware('throttle:10,1')->name('newsletter.store');
 
 // Public Legal & Policy Pages
 Route::get('/terms', fn() => Inertia::render('Legal/TermsOfService'))->name('legal.terms');

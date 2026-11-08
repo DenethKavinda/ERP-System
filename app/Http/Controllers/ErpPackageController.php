@@ -10,6 +10,13 @@ use Inertia\Inertia;
 class ErpPackageController extends Controller
 {
     /**
+     * Codes consumed by the ERP backend (PlanService::PLANS). These drive
+     * entitlement resolution, billing sync and feature enforcement, so they
+     * must never be edited through the admin UI.
+     */
+    private const LOCKED_CODES = ['free', 'basic', 'pro', 'enterprise'];
+
+    /**
      * Display the public storefront page for customers.
      */
     public function index()
@@ -41,6 +48,42 @@ class ErpPackageController extends Controller
     }
 
     /**
+     * Produce a unique, non-reserved package code.
+     */
+    private function safeCode(?string $requested, string $name, ?int $ignoreId = null): string
+    {
+        $candidate = Str::slug(trim((string) $requested));
+
+        if ($candidate === '' || in_array($candidate, self::LOCKED_CODES, true) || $this->codeExists($candidate, $ignoreId)) {
+            $candidate = Str::slug($name);
+        }
+
+        if ($candidate === '') {
+            $candidate = 'package-' . Str::lower(Str::random(8));
+        }
+
+        if (in_array($candidate, self::LOCKED_CODES, true)) {
+            $candidate = 'package-' . $candidate;
+        }
+
+        $base = $candidate;
+        $suffix = 2;
+        while ($this->codeExists($candidate, $ignoreId)) {
+            $candidate = $base . '-' . $suffix;
+            $suffix++;
+        }
+
+        return $candidate;
+    }
+
+    private function codeExists(string $code, ?int $ignoreId = null): bool
+    {
+        return ErpPackage::where('code', $code)
+            ->when($ignoreId !== null, fn ($query) => $query->where('id', '!=', $ignoreId))
+            ->exists();
+    }
+
+    /**
      * Handle inbound form updates and store a newly created package.
      */
     public function store(Request $request)
@@ -68,9 +111,7 @@ class ErpPackageController extends Controller
             'sort_order' => 'nullable|integer',
         ]);
 
-        if (empty($validated['code'])) {
-            $validated['code'] = Str::slug($validated['name']);
-        }
+        $validated['code'] = $this->safeCode($validated['code'] ?? null, $validated['name']);
         $validated['is_popular'] = $request->boolean('is_popular');
         $validated['trial_days'] = (int) ($validated['trial_days'] ?? 0);
         $validated['status'] = $validated['status'] ?? 'active';
@@ -109,9 +150,19 @@ class ErpPackageController extends Controller
             'sort_order' => 'nullable|integer',
         ]);
 
-        if (empty($validated['code'])) {
-            $validated['code'] = Str::slug($validated['name']);
+        $package = ErpPackage::findOrFail($id);
+
+        if (in_array((string) $package->code, self::LOCKED_CODES, true)) {
+            // Standard tiers keep their identity forever; everything else stays editable.
+            unset($validated['code']);
+
+            if ($package->code === 'free') {
+                $validated['price'] = 0;
+            }
+        } else {
+            $validated['code'] = $this->safeCode($validated['code'] ?? null, $validated['name'], $package->id);
         }
+
         $validated['is_popular'] = $request->boolean('is_popular');
         $validated['trial_days'] = (int) ($validated['trial_days'] ?? 0);
         if (isset($validated['status'])) {
@@ -121,7 +172,6 @@ class ErpPackageController extends Controller
             $validated['sort_order'] = (int) $validated['sort_order'];
         }
 
-        $package = ErpPackage::findOrFail($id);
         $package->update($validated);
 
         return redirect()->back()->with('success', 'ERP package updated successfully.');
@@ -132,7 +182,13 @@ class ErpPackageController extends Controller
      */
     public function destroy($id)
     {
-        ErpPackage::findOrFail($id)->delete();
+        $package = ErpPackage::findOrFail($id);
+
+        if (in_array((string) $package->code, self::LOCKED_CODES, true)) {
+            return redirect()->back()->with('error', 'Core subscription tiers cannot be deleted. Archive the package instead.');
+        }
+
+        $package->delete();
 
         return redirect()->back()->with('success', 'ERP package dropped successfully.');
     }

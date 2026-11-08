@@ -1,0 +1,1 @@
+import{n as e}from"./app-BUvj7kbp.js";import t from"./Dashboard-Dk_s8KXH.js";import n from"./ERP-aEc_Aa-L.js";var r=e();function i(e){return(0,r.jsx)(t,{...e})}function a(e){return(0,r.jsx)(n,{...e})}export{a as ERPPage,i as default};

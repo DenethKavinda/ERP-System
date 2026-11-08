@@ -97,7 +97,7 @@ class DatabaseSeeder extends Seeder
                 'badge_text' => null,
                 'inherited_from' => null,
                 'suitable_for' => 'Startups, Solo Founders & Evaluation',
-                'features' => 'Fast POS Billing & Barcode Support, Thermal (80mm) & A4 Invoices, Cash & Card Split Payments, Real-Time Live Stock View, End-of-Day Sales Report',
+                'features' => 'Fast POS Billing & Barcode Support | Thermal (80mm) & A4 Invoices | Cash & Card Split Payments | Real-Time Live Stock View | End-of-Day Sales Report',
                 'benefits' => 'Free 30-Day Evaluation, Zero credit card required, Hardware compatibility testing',
                 'rating' => '4.7',
                 'youtube_id' => 'dQw4w9WgXcQ',
@@ -116,7 +116,7 @@ class DatabaseSeeder extends Seeder
                 'badge_text' => null,
                 'inherited_from' => 'ERP Free Starter',
                 'suitable_for' => 'Single Retail Shops, Boutiques & Pharmacies',
-                'features' => 'High-Speed POS & Multi-Price Batches, Cashier Shift Control & Float Count, Dual-Location Showroom/Storeroom Stock, Purchases & Supplier GRN Tracking, Customer Credit Ledger & Return Bills, Single-Store Bin Card (Theft Audit), Daily Gross Profit on Sales Report',
+                'features' => 'High-Speed POS & Multi-Price Batches | Cashier Shift Control & Float Count | Dual-Location Showroom/Storeroom Stock | Purchases & Supplier GRN Tracking | Customer Credit Ledger & Return Bills | Single-Store Bin Card (Theft Audit) | Daily Gross Profit on Sales Report',
                 'benefits' => 'Single-Branch Powerhouse, Cashier Shift Reconciliation, Real-Time Gross Profit Analytics',
                 'rating' => '4.8',
                 'youtube_id' => 'dQw4w9WgXcQ',
@@ -135,7 +135,7 @@ class DatabaseSeeder extends Seeder
                 'badge_text' => 'Best Selling',
                 'inherited_from' => 'ERP Basic Essentials',
                 'suitable_for' => 'Multi-Branch Retailers, Wholesalers & Distributors',
-                'features' => 'Inter-Branch Stock Transfers & Dispatch, Centralized Price Control & Batch Markups, Manager Real-Time Approval Requests, Financial Summary & Profit Tracking, Expense & Bank Account Management, Multi-Branch Net Profit & Loss Reports, Granular Per-Module RBAC Permissions, Phone & WhatsApp Priority Support',
+                'features' => 'Inter-Branch Stock Transfers & Dispatch | Centralized Price Control & Batch Markups | Manager Real-Time Approval Requests | Financial Summary & Profit Tracking | Expense & Bank Account Management | Company Asset & Equipment Tracking | Multi-Branch Net Profit & Loss Reports | Granular Per-Module Permission Control | Phone & WhatsApp Priority Support',
                 'benefits' => 'Multi-Branch Sync, Approval Override Gates, Complete Financial Reports',
                 'rating' => '4.9',
                 'youtube_id' => 'dQw4w9WgXcQ',
@@ -154,15 +154,15 @@ class DatabaseSeeder extends Seeder
                 'badge_text' => 'Enterprise Scale',
                 'inherited_from' => 'ERP Professional Growth',
                 'suitable_for' => 'Department Chains, Large Wholesalers & Manufacturers',
-                'features' => 'Platform Security Audit Logging, Granular Custom Roles & Permission Control, Unlimited Branch & Warehouse Scaling, Service Master & Custom Invoicing, 99.9% Uptime SLA & Dedicated TAM, 24/7 Priority Emergency Support',
-                'benefits' => 'Dedicated Account Manager, 99.9% Uptime SLA, Unlimited Scaling & Priority Support',
+                'features' => 'Platform Security Audit Logging | Granular Per-Module Permission Control | Unlimited Branch & Warehouse Scaling | Service Master & Custom Invoicing | Guided Onboarding & Priority Support',
+                'benefits' => 'Dedicated Onboarding, Unlimited Scaling & Priority Support',
                 'rating' => '5.0',
                 'youtube_id' => 'dQw4w9WgXcQ',
             ],
         ];
 
         foreach ($erpPackages as $pkg) {
-            ErpPackage::updateOrCreate(['name' => $pkg['name']], $pkg);
+            ErpPackage::updateOrCreate(['code' => $pkg['code']], $pkg);
         }
 
         // 5. Services & Add-ons Marketplace — Removed (no real purchasable services exist in the ERP system)

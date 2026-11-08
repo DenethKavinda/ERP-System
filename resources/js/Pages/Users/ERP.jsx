@@ -26,7 +26,6 @@ export default function ERP({ auth, packages = [] }) {
     // Checkout & Payment State
     const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
     const [selectedPackage, setSelectedPackage] = useState(null);
-    const [selectedServices, setSelectedServices] = useState([]);
     const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
     // Auto-open checkout modal if redirected back with ?checkout=
@@ -65,8 +64,7 @@ export default function ERP({ auth, packages = [] }) {
         }
     }, []);
 
-    // Professional Services removed — no fake add-ons
-    const additionalServices = [];
+    // Professional services are not offered in the current product; keep checkout plan-only.
 
     const parseMeta = (inputString) => {
         if (!inputString) return [];
@@ -82,8 +80,9 @@ export default function ERP({ auth, packages = [] }) {
         const base = Number(pkg.price);
         if (base === 0) return 0;
         if (cycle === "annual") {
-            // Annual prepay: 10 months list price (2 months free / ~17% savings)
-            return base * 10;
+            // Prefer the server-calculated annual price; fall back to 10 months.
+            const annual = Number(pkg.annual_price);
+            return Number.isFinite(annual) && annual > 0 ? annual : base * 10;
         }
         return base;
     };
@@ -93,7 +92,24 @@ export default function ERP({ auth, packages = [] }) {
     };
 
     const getAnnualSavings = (pkg) => {
-        return Number(pkg.price) * 2;
+        const original = getOriginalAnnualPrice(pkg);
+        return Math.max(0, original - getPackagePrice(pkg, "annual"));
+    };
+
+    const packageByCode = (code) => packages.find((pkg) => (pkg.code || "").toLowerCase() === code);
+
+    const formatMonthlyPrice = (code) => {
+        const pkg = packageByCode(code);
+        if (!pkg) return "—";
+        const price = Number(pkg.price);
+        return price === 0 ? "Free (30 Days)" : `LKR ${price.toLocaleString()}`;
+    };
+
+    const formatAnnualPrice = (code) => {
+        const pkg = packageByCode(code);
+        if (!pkg) return "—";
+        const price = getPackagePrice(pkg, "annual");
+        return Number(pkg.price) === 0 ? "—" : `LKR ${price.toLocaleString()}/yr`;
     };
 
     // Hard Limits metadata helper for structured card rendering
@@ -180,7 +196,6 @@ export default function ERP({ auth, packages = [] }) {
         if (pkgPrice === 0) {
             // Free plan -- open checkout modal for self-service registration
             setSelectedPackage(pkg);
-            setSelectedServices([]);
             setIsCheckoutModalOpen(true);
             return;
         }
@@ -196,26 +211,9 @@ export default function ERP({ auth, packages = [] }) {
         window.open(whatsappUrl, "_blank");
     };
 
-    const handleServiceToggle = (serviceId) => {
-        if (selectedServices.includes(serviceId)) {
-            setSelectedServices(
-                selectedServices.filter((id) => id !== serviceId),
-            );
-        } else {
-            setSelectedServices([...selectedServices, serviceId]);
-        }
-    };
-
     const calculateTotal = () => {
         if (!selectedPackage) return 0;
-        let total = getPackagePrice(selectedPackage, billingCycle);
-
-        additionalServices.forEach((srv) => {
-            if (selectedServices.includes(srv.id)) {
-                total += srv.price;
-            }
-        });
-        return total;
+        return getPackagePrice(selectedPackage, billingCycle);
     };
 
     // PayHere Gateway Checkout Handler
@@ -224,11 +222,14 @@ export default function ERP({ auth, packages = [] }) {
 
         // If user is not logged in, redirect to Create Account page with selected plan parameters
         if (!auth?.user) {
-            let planSlug = "free";
-            const lowerName = selectedPackage.name.toLowerCase();
-            if (lowerName.includes("basic")) planSlug = "basic";
-            else if (lowerName.includes("professional") || lowerName.includes("pro")) planSlug = "pro";
-            else if (lowerName.includes("enterprise") || lowerName.includes("custom")) planSlug = "enterprise";
+            let planSlug = (selectedPackage.code || "").toLowerCase() || "free";
+            if (!["free", "basic", "pro", "enterprise"].includes(planSlug)) {
+                const lowerName = selectedPackage.name.toLowerCase();
+                planSlug = "free";
+                if (lowerName.includes("basic")) planSlug = "basic";
+                else if (lowerName.includes("professional") || lowerName.includes("pro")) planSlug = "pro";
+                else if (lowerName.includes("enterprise") || lowerName.includes("custom")) planSlug = "enterprise";
+            }
 
             const params = new URLSearchParams({
                 plan: planSlug,
@@ -236,9 +237,6 @@ export default function ERP({ auth, packages = [] }) {
                 package_name: selectedPackage.name,
                 cycle: billingCycle,
             });
-            if (selectedServices.length > 0) {
-                params.set("addons", selectedServices.join(","));
-            }
             window.location.href = `/register?${params.toString()}`;
             return;
         }
@@ -255,7 +253,6 @@ export default function ERP({ auth, packages = [] }) {
                 package_name: `${selectedPackage.name} (${cycleSuffix})`,
                 base_price: currentPlanPrice,
                 billing_cycle: billingCycle,
-                addon_ids: selectedServices,
             });
 
             const paymentData = response.data;
@@ -307,12 +304,12 @@ export default function ERP({ auth, packages = [] }) {
             category: "Core Architecture & Capacity Limits",
             id: "limits",
             features: [
-                { name: "Monthly Subscription", free: "Free (30 Days)", basic: "LKR 45,000", pro: "LKR 95,000", ent: "LKR 195,000" },
-                { name: "Annual Prepay (2 Mos Free)", free: "—", basic: "LKR 450,000/yr", pro: "LKR 950,000/yr", ent: "LKR 1,950,000/yr" },
+                { name: "Monthly Subscription", free: formatMonthlyPrice("free"), basic: formatMonthlyPrice("basic"), pro: formatMonthlyPrice("pro"), ent: formatMonthlyPrice("enterprise") },
+                { name: "Annual Prepay (2 Mos Free)", free: "—", basic: formatAnnualPrice("basic"), pro: formatAnnualPrice("pro"), ent: formatAnnualPrice("enterprise") },
                 { name: "Physical Branches", free: "1", basic: "1", pro: "Up to 5", ent: "Unlimited" },
                 { name: "Warehouses / Stores", free: "1", basic: "Up to 2", pro: "Up to 10", ent: "Unlimited" },
-                { name: "User Seats Included", free: "2", basic: "5", pro: "20", ent: "50 Included (Expandable)" },
-                { name: "Product & Invoice Capacity", free: "100 Items & Bills", basic: "Unlimited", pro: "Unlimited", ent: "Unlimited" },
+                { name: "User Seats Included", free: "2", basic: "5", pro: "20", ent: "Unlimited" },
+                { name: "Product & Monthly Invoice Capacity", free: "100 products / 150 bills", basic: "Unlimited", pro: "Unlimited", ent: "Unlimited" },
             ],
         },
         {
@@ -323,10 +320,10 @@ export default function ERP({ auth, packages = [] }) {
                 { name: "Real-Time Stock Level Visibility", free: true, basic: true, pro: true, ent: true },
                 { name: "Faster Billing with Multi-Price Batches", free: false, basic: true, pro: true, ent: true },
                 { name: "Thermal 80mm & A4 Invoices", free: true, basic: true, pro: true, ent: true },
-                { name: "Split Payments (Cash, Card, Cheque)", free: "Cash & Card", basic: true, pro: true, ent: true },
+                { name: "Split Payments (Cash & Card)", free: "Cash & Card", basic: true, pro: true, ent: true },
                 { name: "Cashier Shift Control & Float Count", free: false, basic: true, pro: true, ent: true },
-                { name: "Customer Credit & Balances", free: "Basic", basic: true, pro: "Advanced", ent: "Advanced" },
-                { name: "Customer Return Bills & Credit Notes", free: "Basic", basic: true, pro: true, ent: true },
+                { name: "Customer Credit & Balances", free: false, basic: true, pro: "Advanced (credit-limit approvals)", ent: "Advanced (credit-limit approvals)" },
+                { name: "Customer Return Bills & Credit Notes", free: false, basic: true, pro: true, ent: true },
             ],
         },
         {
@@ -334,7 +331,7 @@ export default function ERP({ auth, packages = [] }) {
             id: "inventory",
             features: [
                 { name: "Showroom vs. Back Storeroom Stock", free: false, basic: true, pro: true, ent: true },
-                { name: "Purchases, GRN & Supplier Tracking", free: "Basic", basic: true, pro: true, ent: true },
+                { name: "Purchases, GRN & Supplier Tracking", free: false, basic: true, pro: true, ent: true },
                 { name: "Stock Bin Card (Movement Audit Ledger)", free: false, basic: "Single Store", pro: "Multi-Store", ent: "Enterprise" },
                 { name: "Stock Adjustments (Damage/Shrinkage)", free: false, basic: true, pro: true, ent: true },
                 { name: "Inter-Branch Stock Transfers & Dispatch", free: false, basic: false, pro: true, ent: true },
@@ -368,11 +365,11 @@ export default function ERP({ auth, packages = [] }) {
             id: "enterprise",
             features: [
                 { name: "Unlimited Branch & Warehouse Scaling", free: false, basic: false, pro: false, ent: true },
-                { name: "Platform Security Audit Logging", free: false, basic: false, pro: "Basic", ent: "Full Audit Trail" },
-                { name: "Granular Custom Roles & Permission Control", free: false, basic: false, pro: true, ent: true },
+                { name: "Platform Security Audit Logging", free: false, basic: false, pro: false, ent: "Full Audit Trail" },
+                { name: "Granular Per-Module Permission Control", free: false, basic: false, pro: true, ent: true },
                 { name: "Service Master & Custom Invoicing", free: false, basic: false, pro: false, ent: true },
-                { name: "Dedicated Account Manager & Guided Setup", free: false, basic: false, pro: false, ent: true },
-                { name: "Support Channel & SLA Guarantee", free: "Community", basic: "Email (Next Day)", pro: "Phone & WhatsApp", ent: "24/7 Priority SLA" },
+                { name: "Guided Onboarding & Priority Support", free: false, basic: false, pro: false, ent: true },
+                { name: "Support Channel", free: "Community", basic: "Email (Next Business Day)", pro: "Phone & WhatsApp", ent: "Priority Support" },
             ],
         },
     ];
@@ -490,20 +487,7 @@ export default function ERP({ auth, packages = [] }) {
                                     ? Boolean(pkg.is_popular)
                                     : false);
                                 const audienceList = parseMeta(pkg.suitable_for);
-                                const featuresList = parseMeta(pkg.features).filter((f) => {
-                                    const lower = f.toLowerCase();
-                                    return (
-                                        !lower.includes("physical branch") &&
-                                        !lower.includes("branches & warehouses") &&
-                                        !lower.includes("branches & up to") &&
-                                        !lower.includes("storeroom / warehouse") &&
-                                        !lower.includes("user account") &&
-                                        !lower.includes("user seat") &&
-                                        !lower.includes("concurrent user") &&
-                                        !lower.includes("products & 150 invoices") &&
-                                        !lower.includes("products & invoices")
-                                    );
-                                });
+                                const featuresList = parseMeta(pkg.features);
                                 const limitsList = getPackageLimits(pkg);
                                 const currentPrice = getPackagePrice(pkg, billingCycle);
                                 const originalAnnualPrice = getOriginalAnnualPrice(pkg);
@@ -980,61 +964,6 @@ export default function ERP({ auth, packages = [] }) {
                                     </span>
                                 </div>
                             </div>
-
-                            {/* ADD-ON SERVICES SELECTION (ONLY IF CONFIGURED) */}
-                            {additionalServices.length > 0 && (
-                                <div>
-                                    <h4 className="text-xs uppercase font-black tracking-wider text-slate-400 mb-3">
-                                        Optional Professional Add-Ons
-                                    </h4>
-                                    <div className="space-y-3">
-                                        {additionalServices.map((service) => {
-                                            const isChecked = selectedServices.includes(service.id);
-                                            return (
-                                                <label
-                                                    key={service.id}
-                                                    className={`p-4 rounded-xl border flex items-start gap-4 cursor-pointer transition-all duration-300 ${
-                                                        isChecked
-                                                            ? isDarkMode
-                                                                ? "border-orange-500/50 bg-orange-500/[0.03]"
-                                                                : "border-orange-500/40 bg-orange-500/[0.02]"
-                                                            : isDarkMode
-                                                                ? "border-slate-800 bg-slate-900/40 hover:border-slate-700"
-                                                                : "border-slate-100 bg-white hover:border-slate-200"
-                                                    }`}
-                                                >
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={isChecked}
-                                                        onChange={() => handleServiceToggle(service.id)}
-                                                        className="mt-1 rounded text-orange-500 focus:ring-orange-500"
-                                                    />
-                                                    <div className="flex-1">
-                                                        <div className="flex justify-between items-center mb-1">
-                                                            <span className={`text-xs font-bold ${
-                                                                isDarkMode ? "text-white" : "text-slate-900"
-                                                            }`}>
-                                                                {service.name}
-                                                            </span>
-                                                            <span className="text-xs font-black text-orange-500">
-                                                                + LKR {service.price.toLocaleString()}
-                                                                <span className="text-[10px] text-slate-400 font-normal ml-1">
-                                                                    ({service.type})
-                                                                </span>
-                                                            </span>
-                                                        </div>
-                                                        <p className={`text-[11px] ${
-                                                            isDarkMode ? "text-slate-400" : "text-slate-500"
-                                                        }`}>
-                                                            {service.description}
-                                                        </p>
-                                                    </div>
-                                                </label>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            )}
                         </div>
 
                         {/* FOOTER TOTAL & CONFIRMATION */}

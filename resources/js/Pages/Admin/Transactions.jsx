@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Head } from "@inertiajs/react";
+import { Head, router } from "@inertiajs/react";
 import Sidebar from "../../Components/Sidebar";
 
 export default function Transactions({ auth, payments = [] }) {
@@ -256,6 +256,7 @@ export default function Transactions({ auth, payments = [] }) {
                                         <th className="p-4">Reference Items</th>
                                         <th className="p-4">Settlement Date</th>
                                         <th className="p-4">Expire Date</th>
+                                        <th className="p-4">Status</th>
                                         <th className="p-4 text-right">
                                             Amount Paid
                                         </th>
@@ -265,7 +266,7 @@ export default function Transactions({ auth, payments = [] }) {
                                     {filteredPayments.length === 0 ? (
                                         <tr>
                                             <td
-                                                colSpan="8"
+                                                colSpan="9"
                                                 className="p-12 text-center italic text-slate-400 dark:text-slate-500"
                                             >
                                                 No payment records matched your
@@ -316,6 +317,27 @@ export default function Transactions({ auth, payments = [] }) {
                                                     {getExpirationDate(
                                                         record.updated_at,
                                                     )}
+                                                </td>
+                                                <td className="p-4">
+                                                    <select
+                                                        value={(record.status || "Pending").toLowerCase()}
+                                                        onChange={(e) =>
+                                                            router.patch(
+                                                                `/admin/transactions/${record.id}/status`,
+                                                                { status: e.target.value },
+                                                                { preserveScroll: true }
+                                                            )
+                                                        }
+                                                        className={`text-xs font-semibold rounded-lg border px-2 py-1 cursor-pointer ${
+                                                            isDarkMode
+                                                                ? "bg-slate-900 border-slate-700 text-slate-200"
+                                                                : "bg-white border-slate-200 text-slate-700"
+                                                        }`}
+                                                    >
+                                                        <option value="pending">Pending</option>
+                                                        <option value="completed">Completed</option>
+                                                        <option value="failed">Failed</option>
+                                                    </select>
                                                 </td>
                                                 <td className="p-4 text-right font-black text-sm text-slate-900 dark:text-white">
                                                     {record.currency}{" "}

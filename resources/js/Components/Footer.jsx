@@ -1,10 +1,24 @@
-import React from "react";
+import React, { useState } from "react";
 import { router } from "@inertiajs/react";
 import { useT } from "@/hooks/useT";
 
 export default function Footer({ isDarkMode }) {
     const currentYear = new Date().getFullYear();
     const t = useT();
+    const [newsletterEmail, setNewsletterEmail] = useState("");
+    const [newsletterStatus, setNewsletterStatus] = useState(null);
+
+    const handleSubscribe = (e) => {
+        e.preventDefault();
+        router.post("/newsletter", { email: newsletterEmail }, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setNewsletterStatus("success");
+                setNewsletterEmail("");
+            },
+            onError: () => setNewsletterStatus("error"),
+        });
+    };
 
     const handleNavigate = (path) => {
         router.visit(path);
@@ -133,15 +147,17 @@ export default function Footer({ isDarkMode }) {
                             {t("footer.subscribeSummaries")}
                         </p>
                         <form
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                alert("Thank you! You are now subscribed to Nexus ERP feature updates.");
-                            }}
+                            onSubmit={handleSubscribe}
                             className="flex gap-2"
                         >
                             <input
                                 type="email"
                                 required
+                                value={newsletterEmail}
+                                onChange={(e) => {
+                                    setNewsletterEmail(e.target.value);
+                                    setNewsletterStatus(null);
+                                }}
                                 placeholder={t("footer.emailPlaceholder")}
                                 className={`text-xs px-3 py-2 rounded-xl border w-full focus:outline-none focus:border-orange-500 ${
                                     isDarkMode
@@ -156,6 +172,16 @@ export default function Footer({ isDarkMode }) {
                                 {t("footer.join")}
                             </button>
                         </form>
+                        {newsletterStatus === "success" && (
+                            <p className="text-[11px] text-emerald-500">
+                                Thank you! You are now subscribed to Nexus ERP feature updates.
+                            </p>
+                        )}
+                        {newsletterStatus === "error" && (
+                            <p className="text-[11px] text-red-500">
+                                Please enter a valid email address.
+                            </p>
+                        )}
                     </div>
                 </div>
 

@@ -2,7 +2,6 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
-    <script type="text/javascript" src="https://www.payhere.lk/lib/payhere.js"></script>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
@@ -15,9 +14,15 @@
     <meta property="og:title" content="Nexus ERP — Enterprise Cloud Resource Planning & POS">
     <meta property="og:description" content="High-speed POS billing, dual-location stock management, purchases, supplier GRN, and multi-branch accounting.">
     <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:image" content="{{ asset('img/hero-bg.jpg') }}">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Nexus ERP — Enterprise Cloud Resource Planning & POS">
     <meta name="twitter:description" content="High-speed POS billing, dual-location stock management, purchases, supplier GRN, and multi-branch accounting.">
+    <meta name="twitter:image" content="{{ asset('img/hero-bg.jpg') }}">
+
+    @if (request()->path() === 'dashboard-user')
+        <link rel="preload" as="image" href="{{ asset('img/hero-bg.jpg') }}" fetchpriority="high">
+    @endif
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.bunny.net">
